@@ -824,11 +824,16 @@ function TicketLink({ ticket }) {
   return null;
 }
 
-function Fix({ fix, regression }) {
+// The draft PR the triage opened for a pushed branch; the branch's compare view only when no PR opened.
+const prLink = (pr) => html`<a href=${pr.url}>PR #${pr.number}</a>`;
+
+function Fix({ fix, regression, pr }) {
   if (!fix) return null;
-  const q = regression && regression.status !== 'none' && html` · Regression question ${regression.status === 'added' ? 'added' : 'proposed'}${regression.id ? html`: <code>${regression.id}</code>` : ''}${regression.compareUrl ? html` (<a href=${regression.compareUrl}>${regression.branch || 'commit'}</a>)` : ''}`;
+  const opened = pr?.url ? pr : null;
+  const qLink = regression?.branch && opened ? prLink(opened) : regression?.compareUrl && html`<a href=${regression.compareUrl}>${regression.branch || 'commit'}</a>`;
+  const q = regression && regression.status !== 'none' && html` · Regression question ${regression.status === 'added' ? 'added' : 'proposed'}${regression.id ? html`: <code>${regression.id}</code>` : ''}${qLink ? html` (${qLink})` : ''}`;
   const ticket = html`<${TicketLink} ticket=${fix.ticket} />`;
-  if (fix.kind === 'branch') return html`<p><b>Fix:</b> ${fix.summary} · <a href=${fix.compareUrl}>${fix.branch}</a>${ticket}${q}</p>`;
+  if (fix.kind === 'branch') return html`<p><b>Fix:</b> ${fix.summary} · ${opened ? prLink(opened) : html`<a href=${fix.compareUrl}>${fix.branch}</a>`}${ticket}${q}</p>`;
   if (fix.kind === 'ticket' && (fix.ticket?.number || fix.ticket?.existing)) return html`<p><b>Ticket:</b> ${fix.summary}${ticket}${q}</p>`;
   if (fix.kind === 'ticket') {
     return html`<p><b>Ticket draft:</b> ${fix.summary}${ticket}${q}</p>
@@ -857,7 +862,7 @@ function FeedbackRow({ t }) {
           ? html`<ul class="pills" aria-label="Judge scores">${scores.map((s) => html`<li key=${s.evaluator + s.level} class=${Number(s.score) >= 0.5 ? 'ok' : 'bad'} title=${s.explanation || ''}>${s.evaluator} ${s.score}</li>`)}</ul>`
           : html`<span class="now-muted">Not scored by the judges.</span>`}
         ${t.judgesPassed && html`<p class="ask"><b>The judges passed this answer.</b>${t.judgesMissed ? ` What they missed: ${t.judgesMissed}` : ''}</p>`}
-        <${Fix} fix=${t.fix} regression=${t.regression} />
+        <${Fix} fix=${t.fix} regression=${t.regression} pr=${t.pr} />
         <details class="why"><summary>Answer</summary><p class="pre">${t.finalText || '(cards only)'}</p>
           ${(t.tools || []).length > 0 && html`<p class="now-muted">Lookups: ${t.tools.map((x) => x.name).join(', ')}</p>`}</details>
       </div>
@@ -880,7 +885,7 @@ function AssistantFeedback() {
         : html`<p class="now-muted">Not run yet: the daily triage runs them.</p>`}
     </${Section}>
     <${Section} id="assistant-downs" title="Thumbs-downs" count=${data.triaged.length} tone="info"
-      note=${`Triaged hourly on the VM${data.lastRun ? `; last run ${data.lastRun.replace(/ down=(\d+) up=(\d+)(?: fixes=(\d+)| triaged=\d+)?$/, (m, d, u, f) => `: ${d} down, ${u} up${f ? `, ${f} ${f === '1' ? 'fix' : 'fixes'} drafted` : ''}`)}` : ''}${data.pending.length ? `; ${data.pending.length} waiting` : ''}.`}>
+      note=${`Triaged hourly on the VM${data.lastRun ? `; last run ${data.lastRun.replace(/ down=(\d+) up=(\d+)(?: fixes=(\d+)| triaged=\d+)?((?: \w+=\S+)*)$/, (m, d, u, f, steps) => `: ${d} down, ${u} up${f ? `, ${f} ${f === '1' ? 'fix' : 'fixes'} drafted` : ''}${[...steps.matchAll(/ (\w+)=failed/g)].map((x) => `, ${x[1]} failed`).join('')}`)}` : ''}${data.pending.length ? `; ${data.pending.length} waiting` : ''}.`}>
       ${data.triaged.length
         ? html`<ul class="rows">${data.triaged.map((t) => html`<${FeedbackRow} key=${t.turnId} t=${t} />`)}</ul>`
         : html`<p class="now-muted empty">No thumbs-downs triaged yet.</p>`}
