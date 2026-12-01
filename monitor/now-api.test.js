@@ -9,6 +9,9 @@ const auto = (over = {}) => ({ id: 'a1', name: 'bot', enabled: true, nextRunAt: 
 test('automationRow: failed, overdue, running, paused, completed', () => {
   assert.equal(automationRow(host, auto(), [{ status: 'failed', createdAt: 1 }], now).status, 'failed');
   assert.equal(automationRow(host, auto(), [{ status: 'dispatch_failed', error: 'blocked', createdAt: 1 }], now).status, 'failed');
+  const stopped = automationRow(host, auto(), [{ status: 'dispatch_failed', error: "The bot's turn ended without finishing (cancellation).", createdAt: 1 }], now);
+  assert.deepEqual([stopped.status, stopped.error], ['cancelled', '']);
+  assert.equal(automationRow(host, auto(), [{ status: 'dispatch_failed', error: "The bot's turn ended without finishing (failure).", createdAt: 1 }], now).status, 'failed');
   const skipped = automationRow(host, auto(), [{ status: 'skipped_precheck', error: 'Precheck exited with code 1.', createdAt: 1 }], now);
   assert.deepEqual([skipped.status, skipped.error], ['skipped', '']);
   assert.equal(automationRow(host, auto({ nextRunAt: now - 31 * 60000 }), [{ status: 'completed', createdAt: 1 }], now).status, 'overdue');

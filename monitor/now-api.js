@@ -102,6 +102,8 @@ function automationRow(host, automation, runs, now = Date.now()) {
   let status = 'waiting';
   if (!automation.enabled) status = 'paused';
   else if (['dispatching', 'dispatched', 'running'].includes(latest?.status)) status = 'running';
+  // A bot turn whose outcome is "cancellation" was stopped on purpose (Orca's own label is "stopped"), not broken.
+  else if (/\(cancellation\)/.test(latest?.error || '')) status = 'cancelled';
   // dispatch_failed means the agent never started (e.g. stuck on an interactive prompt).
   else if (/fail/.test(latest?.status || '')) status = 'failed';
   else if (automation.nextRunAt && automation.nextRunAt < now - OVERDUE_MS) status = 'overdue';
