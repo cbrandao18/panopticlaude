@@ -48,7 +48,7 @@ async function readIntake(run = exec, now = Date.now()) {
       if (/not found/i.test(`${e.stderr || ''} ${e.message}`)) return '';
       throw e;
     }),
-    gh(['run', 'list', '--repo', REPO, '--workflow', WORKFLOW, '--limit', '50', '--json', 'databaseId,event,status,conclusion,createdAt,displayTitle,url']).then(JSON.parse)
+    gh(['run', 'list', '--repo', REPO, '--workflow', WORKFLOW, '--limit', '50', '--json', 'databaseId,event,status,conclusion,createdAt,updatedAt,displayTitle,url']).then(JSON.parse)
   ]);
   const runs = listed.filter((r) => now - Date.parse(r.createdAt) < DAY_MS).map((r) => ({ ...r, outcome: outcome(r) }));
   const finished = runs.filter((r) => r.status === 'completed' && r.conclusion !== 'skipped');
@@ -62,8 +62,11 @@ async function readIntake(run = exec, now = Date.now()) {
 function summarize({ live, liveValue, runs, reviews, unchecked = 0, at }) {
   const counts = { success: 0, skipped: 0, failed: 0, running: 0 };
   for (const r of runs) counts[r.outcome] = (counts[r.outcome] || 0) + 1;
+  // A failure is covered once a run for the same ticket (same title) succeeds after it, e.g. a re-run.
+  const finishedAt = (r) => Date.parse(r.updatedAt || r.createdAt);
+  const covered = (f) => runs.some((r) => r.outcome === 'success' && r.displayTitle === f.displayTitle && finishedAt(r) > finishedAt(f));
   const failed = runs
-    .filter((r) => r.outcome === 'failed')
+    .filter((r) => r.outcome === 'failed' && !covered(r))
     .map((r) => ({ title: r.displayTitle, url: r.url, at: Date.parse(r.createdAt), event: r.event }));
   return { live, liveValue, at, url: WORKFLOW_URL, total: runs.length, counts, failed, unchecked, reviews: [...reviews].sort((a, b) => b.at - a.at) };
 }

@@ -82,6 +82,20 @@ test('readIntake checks at most MAX_REVIEWED_RUNS finished runs', async () => {
   assert.equal(card.unchecked, 3);
 });
 
+test('summarize drops a failure once a later run for the same ticket succeeds', () => {
+  const at = (h) => `2026-11-11T${h}:00:00Z`;
+  const card = summarize({ live: true, liveValue: 'true', at: NOW, reviews: [], runs: [
+    ghRun(6, { conclusion: 'failure', displayTitle: 'Ticket A', updatedAt: at(17) }),
+    ghRun(7, { conclusion: 'failure', displayTitle: 'Ticket A', updatedAt: at(18) }),
+    ghRun(8, { displayTitle: 'Ticket A', updatedAt: at(19) }),
+    ghRun(9, { displayTitle: 'Ticket B', updatedAt: at(17) }),
+    ghRun(10, { conclusion: 'failure', displayTitle: 'Ticket B', updatedAt: at(18) }),
+    ghRun(11, { conclusion: 'skipped', displayTitle: 'Ticket B', updatedAt: at(19) })
+  ].map((r) => ({ ...r, outcome: outcome(r) })) });
+  assert.deepEqual(card.failed.map((r) => r.url.split('/').pop()), ['10']);
+  assert.equal(card.counts.failed, 3);
+});
+
 test('assemble puts failed intake runs on Down, not skipped ones, and reports an unreadable intake', async () => {
   const base = { automations: { value: [] }, statuses: { value: [] }, reviews: { value: [] }, map: { value: { hosts: [] } }, ease: { value: {} },
     merge: { value: { ready: [], waiting: [] } }, releases: { value: [] }, findings: { value: null }, jobs: { value: [] } };
