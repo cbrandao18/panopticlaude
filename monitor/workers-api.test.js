@@ -44,6 +44,16 @@ test('parseVm: timers joined to their service results', () => {
   assert.match(rows[1].error, /conflict: CONFLICT x/);
   assert.equal(rows[0].lastRunAt, now - 300000);
   assert.equal(rows[0].key, 'vm|worker:review-watch');
+  assert.equal(rows[0].actions, undefined);
+});
+
+test('parseVm: a timer\'s service-status.json summary becomes its detail lines', () => {
+  const now = 1794066000000;
+  const timers = [{ next: (now + 600000) * 1000, last: (now - 300000) * 1000, unit: 'claude-tag-evals.timer', activates: 'claude-tag-evals.service' }];
+  const show = 'Result=success\nExecMainStatus=0\nId=claude-tag-evals.service\nActiveState=inactive';
+  const status = 'claude-tag-evals\t{"ok": true, "summary": ["Waiting for invite: #ask-tech", "Live: #ai-opened-issues (1 scored)"]}\nbroken\tnot json';
+  const [r] = parseVm(`${JSON.stringify(timers)}\n@@SHOW\n${show}\n@@CONFLICT\n\n@@STATUS\n${status}\n`, now);
+  assert.deepEqual([r.status, r.actions.map((a) => a.text)], ['completed', ['Waiting for invite: #ask-tech', 'Live: #ai-opened-issues (1 scored)']]);
 });
 
 test('createRunTracker dates a run when the count goes up, survives a restart, ignores a reload', () => {

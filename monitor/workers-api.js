@@ -89,12 +89,30 @@ systemctl --user list-timers --all --output=json
 echo @@SHOW
 systemctl --user show $(ls *.timer | sed 's/\\.timer$/.service/') -p Id,Result,ExecMainStatus,ActiveState
 echo @@CONFLICT
-head -c 200 ~/${CONFLICT} 2>/dev/null || true`;
+head -c 200 ~/${CONFLICT} 2>/dev/null || true
+echo
+echo @@STATUS
+for t in *.timer; do f=~/.local/state/\${t%.timer}/service-status.json; [ -r "$f" ] && printf '%s\\t%s\\n' "\${t%.timer}" "$(head -c 4000 "$f" | tr -d '\\n')"; done; true`;
 
-// The VM script's output: timers as JSON, then each service's result, then any agent-sync conflict.
+// A timer's own status lines: `summary` (up to 3 strings) in its ~/.local/state/<timer>/service-status.json.
+function statusLines(part) {
+  const lines = new Map();
+  for (const line of part.split('\n')) {
+    const [name, json] = line.split(/\t(.*)/s);
+    try {
+      const summary = JSON.parse(json).summary;
+      if (Array.isArray(summary)) lines.set(name, summary.slice(0, 3).map((t) => ({ text: String(t).slice(0, 300) })));
+    } catch {}
+  }
+  return lines;
+}
+
+// The VM script's output: timers as JSON, then each service's result, then any agent-sync conflict, then timers' status lines.
 function parseVm(text, now = Date.now()) {
   const [timersPart, rest = ''] = text.split('\n@@SHOW\n');
-  const [showPart, conflict = ''] = rest.split('@@CONFLICT\n');
+  const [showPart, tail = ''] = rest.split('@@CONFLICT\n');
+  const [conflict, statusPart = ''] = tail.split('\n@@STATUS\n');
+  const summaries = statusLines(statusPart);
   const services = new Map();
   for (const block of showPart.trim().split(/\n\s*\n/)) {
     const f = Object.fromEntries(block.split('\n').map((l) => l.split(/=(.*)/s).slice(0, 2)));
@@ -111,7 +129,7 @@ function parseVm(text, now = Date.now()) {
     if (nextRunAt && nextRunAt < now - OVERDUE_MS) return row('vm', name, 'systemd timer', { ...fields, status: 'overdue' });
     if (name === 'agent-sync' && conflict.trim()) return row('vm', name, 'systemd timer', { ...fields, status: 'failed', error: `sync stopped on a conflict: ${conflict.trim()}` });
     return row('vm', name, 'systemd timer', fields);
-  });
+  }).map((r) => (summaries.has(r.name) ? { ...r, actions: summaries.get(r.name) } : r));
 }
 
 async function readWorkers({ run = exec, host = runOnHost } = {}) {
