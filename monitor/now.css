@@ -112,6 +112,7 @@ footer.errors { display: block; color: var(--alarm); font-size: 13px; border: 0;
 
 /* roost-medic's last actions: one line each, full text on hover. */
 td .detail.action { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+td .detail .nowrap { white-space: nowrap; }
 .chip.intake-live { background: var(--go-bg); color: var(--go-ink); }
 .chip.intake-dry { background: var(--alarm-chip); color: var(--alarm-ink); font-size: 13px; }
 .intake-counts { margin: 0 0 12px; font-size: 14px; }

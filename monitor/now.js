@@ -377,6 +377,9 @@ function Plans({ data }) {
 
 const STATUS = { failed: 'Failed', overdue: 'Missed run', unreadable: 'Unreadable', running: 'Running', completed: 'Run finished', paused: 'Paused', waiting: 'Not run yet', skipped: 'Skipped', cancelled: 'Stopped' };
 
+// A wrapping status line breaks only between list items, so a hyphenated name like #robin-personal-claude stays whole.
+const wrapList = (text) => text.split(', ').map((part, i, all) => html`<span class="nowrap">${part}${i < all.length - 1 ? ',' : ''}</span>${i < all.length - 1 ? ' ' : ''}`);
+
 function Automations({ data }) {
   const [showPaused, setShowPaused] = useState(false);
   const rows = data.automations.filter((a) => showPaused || a.status !== 'paused');
@@ -390,7 +393,7 @@ function Automations({ data }) {
           ${rows.map((a) => html`
             <tr key=${a.key} class=${a.status}>
               <td><span class=${`dot ${a.status}`} aria-hidden="true"></span><${StatusBird} status=${a.status} />${STATUS[a.status] || a.status}</td>
-              <td>${a.name}${a.logs && html` <span class="row-links"><a href=${`/work#logs=${encodeURIComponent(a.logs)}`}>Logs</a>${a.findings && html` · <a href=${`/work#findings=${encodeURIComponent(a.logs)}`}>Findings</a>`}</span>`}${a.kind && html`<div class="detail">${a.kind}</div>`}${a.error && html`<div class="detail">${a.error}</div>`}${(a.actions || []).slice(0, 3).map((x) => html`<div class=${x.wrap ? 'detail' : 'detail action'} title=${x.text}>${x.at ? `${ago(x.at)}: ` : ''}${x.text}</div>`)}</td>
+              <td>${a.name}${a.logs && html` <span class="row-links"><a href=${`/work#logs=${encodeURIComponent(a.logs)}`}>Logs</a>${a.findings && html` · <a href=${`/work#findings=${encodeURIComponent(a.logs)}`}>Findings</a>`}</span>`}${a.kind && html`<div class="detail">${a.kind}</div>`}${a.error && html`<div class="detail">${a.error}</div>`}${(a.actions || []).slice(0, 3).map((x) => html`<div class=${x.wrap ? 'detail' : 'detail action'} title=${x.text}>${x.at ? `${ago(x.at)}: ` : ''}${x.wrap ? wrapList(x.text) : x.text}</div>`)}</td>
               <td>${hostLabel(a.host)}</td>
               <td>${a.lastRunAt ? ago(a.lastRunAt) : '—'}</td>
               <td>${a.nextRunAt ? when(a.nextRunAt) : a.schedule || '—'}</td>
