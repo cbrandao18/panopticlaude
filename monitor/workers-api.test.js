@@ -54,6 +54,7 @@ test('parseVm: a timer\'s service-status.json summary becomes its detail lines',
   const status = 'claude-tag-evals\t{"ok": true, "summary": ["Waiting for invite: #ask-tech", "Live: #ai-opened-issues (1 scored)"]}\nbroken\tnot json';
   const [r] = parseVm(`${JSON.stringify(timers)}\n@@SHOW\n${show}\n@@CONFLICT\n\n@@STATUS\n${status}\n`, now);
   assert.deepEqual([r.status, r.actions.map((a) => a.text)], ['completed', ['Waiting for invite: #ask-tech', 'Live: #ai-opened-issues (1 scored)']]);
+  assert.ok(r.actions.every((a) => a.wrap));
 });
 
 test('createRunTracker dates a run when the count goes up, survives a restart, ignores a reload', () => {

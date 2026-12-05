@@ -94,14 +94,15 @@ echo
 echo @@STATUS
 for t in *.timer; do f=~/.local/state/\${t%.timer}/service-status.json; [ -r "$f" ] && printf '%s\\t%s\\n' "\${t%.timer}" "$(head -c 4000 "$f" | tr -d '\\n')"; done; true`;
 
-// A timer's own status lines: `summary` (up to 3 strings) in its ~/.local/state/<timer>/service-status.json.
+// A timer's own status lines: `summary` (up to 3 strings) in its ~/.local/state/<timer>/service-status.json. They wrap
+// rather than truncate, since a list of names (channels waiting for an invite) is the point.
 function statusLines(part) {
   const lines = new Map();
   for (const line of part.split('\n')) {
     const [name, json] = line.split(/\t(.*)/s);
     try {
       const summary = JSON.parse(json).summary;
-      if (Array.isArray(summary)) lines.set(name, summary.slice(0, 3).map((t) => ({ text: String(t).slice(0, 300) })));
+      if (Array.isArray(summary)) lines.set(name, summary.slice(0, 3).map((t) => ({ text: String(t).slice(0, 300), wrap: true })));
     } catch {}
   }
   return lines;
